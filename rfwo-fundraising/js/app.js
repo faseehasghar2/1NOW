@@ -25,11 +25,12 @@
     else toast("Copy not available, select the text instead");
   }
   const wa = (msg) => "https://wa.me/" + C.whatsappNumber + "?text=" + encodeURIComponent(msg);
+  const waShare = (msg) => "https://wa.me/?text=" + encodeURIComponent(msg);
 
   /* ---------- shared pieces ---------- */
   function campaignCard(c) {
     const raised = S.raised(c.id), left = S.daysLeft(c);
-    return `<a class="card" href="#/campaign/${esc(c.id)}">
+    return `<a class="card" href="#campaign-${esc(c.id)}">
       <div class="card-art ${artClass(c.category)}"><span>${esc(c.category)}</span></div>
       <div class="card-body">
         <div>${c.sample ? '<span class="tag tag-sample">Sample</span> ' : ""}${c.status === "pending" ? '<span class="tag tag-pending">In review</span>' : ""}</div>
@@ -64,20 +65,20 @@
         <h1>Turn compassion into <em>a meal, a kit, a bottle of water.</em></h1>
         <p class="lead">Back an RFWO drive, or start a fundraiser for a cause in your community. Every drive is reported afterwards with its real location and numbers.</p>
         <div class="hero-actions">
-          <a class="btn btn-gold" href="#/campaigns">Browse fundraisers</a>
-          <a class="btn btn-ghost-light" href="#/start">Start a fundraiser</a>
+          <a class="btn btn-gold" href="#campaigns">Browse fundraisers</a>
+          <a class="btn btn-ghost-light" href="#start">Start a fundraiser</a>
         </div>
       </div>
       ${feat ? `<div class="hero-card"><p class="eyebrow">Featured</p>${campaignCard(feat).replace('class="card"', 'class="card" style="box-shadow:none"')}</div>` : ""}
     </div></section>
 
     <section class="block"><div class="wrap">
-      <div class="section-head"><div><p class="eyebrow">Our impact so far</p><h2>Real numbers from seven completed initiatives</h2></div><a href="#/impact">See every initiative</a></div>
+      <div class="section-head"><div><p class="eyebrow">Our impact so far</p><h2>Real numbers from seven completed initiatives</h2></div><a href="#impact">See every initiative</a></div>
       ${statsHtml(C.impact.slice(0, 4))}
     </div></section>
 
     <section class="block alt"><div class="wrap">
-      <div class="section-head"><div><p class="eyebrow">Open now</p><h2>Fundraisers you can back</h2></div><a href="#/campaigns">View all</a></div>
+      <div class="section-head"><div><p class="eyebrow">Open now</p><h2>Fundraisers you can back</h2></div><a href="#campaigns">View all</a></div>
       <div class="grid">${active.slice(0, 4).map(campaignCard).join("") || '<p class="empty">No open fundraisers yet.</p>'}</div>
     </div></section>
 
@@ -92,20 +93,21 @@
     </div></section>`;
   }
 
-  function viewCampaigns(params) {
-    const q = (params.get("q") || "").toLowerCase(), cat = params.get("cat") || "";
+  const filter = { q: "", cat: "" };
+  function viewCampaigns() {
+    const q = filter.q.toLowerCase(), cat = filter.cat;
     const list = S.campaigns(c => (c.status === "active" || c.status === "completed") && (!cat || c.category === cat) && (!q || (c.title + " " + c.place + " " + c.story).toLowerCase().includes(q)));
     return `<section class="block"><div class="wrap">
       <p class="eyebrow">Fundraisers</p><h1 style="font-size:2.2rem">Back a cause in Lahore</h1>
       <form class="filters" data-form="filter" role="search">
-        <input type="search" name="q" placeholder="Search fundraisers" value="${esc(params.get("q") || "")}" aria-label="Search fundraisers">
+        <input type="search" name="q" placeholder="Search fundraisers" value="${esc(filter.q)}" aria-label="Search fundraisers">
         <select name="cat" aria-label="Category" style="width:auto;border-radius:999px">
           <option value="">All categories</option>
           ${C.categories.map(x => `<option ${x === cat ? "selected" : ""}>${esc(x)}</option>`).join("")}
         </select>
         <button class="btn btn-green btn-sm" type="submit">Filter</button>
       </form>
-      <div class="grid">${list.map(campaignCard).join("") || '<p class="empty">Nothing matches. Try another search, or <a href="#/start">start a fundraiser</a>.</p>'}</div>
+      <div class="grid">${list.map(campaignCard).join("") || '<p class="empty">Nothing matches. Try another search, or <a href="#start">start a fundraiser</a>.</p>'}</div>
     </div></section>`;
   }
 
@@ -115,9 +117,9 @@
     const raised = S.raised(c.id), donors = S.donors(c.id), ups = S.updates(c.id);
     const recent = S.pledges(c.id).filter(p => p.status === "confirmed").sort((a, b) => b.created - a.created).slice(0, 8);
     const open = c.status === "active" && S.daysLeft(c) >= 0;
-    const url = location.href.split("#")[0] + "#/campaign/" + c.id;
+    const url = location.href.split("#")[0] + "#campaign-" + c.id;
     return `<div class="wrap">
-      <div class="crumbs"><a href="#/campaigns">&larr; All fundraisers</a></div>
+      <div class="crumbs"><a href="#campaigns">&larr; All fundraisers</a></div>
       <div class="campaign-grid">
         <div>
           <div class="campaign-hero ${artClass(c.category)}"><span>${esc(c.category)}</span></div>
@@ -140,7 +142,7 @@
             ${open ? donateForm(c) : '<p class="muted" style="margin-top:14px">This fundraiser is not accepting donations right now.</p>'}
             <div class="share-row">
               <button class="btn btn-ghost btn-sm" data-action="copy" data-text="${esc(url)}">Copy link</button>
-              <a class="btn btn-ghost btn-sm" target="_blank" rel="noopener" href="${esc(wa("Please support: " + c.title + " " + url))}">Share on WhatsApp</a>
+              <a class="btn btn-ghost btn-sm" target="_blank" rel="noopener" href="${esc(waShare("Please support: " + c.title + " " + url))}">Share on WhatsApp</a>
             </div>
           </div>
           <div class="panel" style="margin-top:16px"><h3>Recent donors</h3>
@@ -181,15 +183,14 @@
               <div class="kv"><span class="muted">Account holder</span><span><b style="font-family:inherit">${esc(P.holder)}</b></span></div>
               <div class="kv"><span class="muted">Amount</span><span><b>${pkr(p.amount)}</b> <button class="copy" data-action="copy" data-text="${p.amount}">Copy</button></span></div>
             </div>
-            <p class="small muted" style="margin:8px 0 0">${esc(P.holder)} is RFWO's ${esc(P.holderRole)}. ${esc(P.note)}</p></div></li>
+            <p class="small muted" style="margin:8px 0 0">${C.demo ? esc(P.note) : esc(P.holder) + " is RFWO's " + esc(P.holderRole) + ". " + esc(P.note)}</p></div></li>
           <li><div><b>Send from your ${esc(P.method)} or bank app</b><p class="muted" style="margin:.2rem 0 0">Add the reference <b>${esc(p.ref)}</b> in the note if the app lets you.</p></div></li>
           <li><div><b>Share the receipt</b><p class="muted" style="margin:.2rem 0 .6rem">RFWO confirms it, then your gift appears on the fundraiser.</p>
-            <div class="share-row" style="margin:0"><a class="btn btn-green btn-sm" target="_blank" rel="noopener" href="${esc(wa(msg))}">Send receipt on WhatsApp</a>
-            <a class="btn btn-ghost btn-sm" href="mailto:${esc(C.email)}?subject=${encodeURIComponent("Donation receipt " + p.ref)}&body=${encodeURIComponent(msg)}">Email the receipt</a></div></div></li>
+            ${C.demo ? '<div class="sample-note" style="margin:0">Demo only: no real transfer or receipt is needed. Press the button below to see what happens next.</div>' : `<div class="share-row" style="margin:0"><a class="btn btn-green btn-sm" target="_blank" rel="noopener" href="${esc(wa(msg))}">Send receipt on WhatsApp</a></div><p class="small muted" style="margin:.6rem 0 0">Or email it to <b>${esc(C.email)}</b> with the reference in the subject.</p>`}</div></li>
         </ol>
         ${p.status === "awaiting" ? `<hr style="border:0;border-top:1px solid var(--line);margin:18px 0"><button class="btn btn-gold" data-action="receipt-sent" data-ref="${esc(p.ref)}">I have sent the receipt</button>` : ""}
       </div>
-      <p style="margin-top:18px"><a href="#/campaign/${esc(p.campaignId)}">&larr; Back to the fundraiser</a></p>
+      <p style="margin-top:18px"><a href="#campaign-${esc(p.campaignId)}">&larr; Back to the fundraiser</a></p>
     </div></section>`;
   }
 
@@ -270,7 +271,7 @@
     }
     return `<section class="block"><div class="wrap">
       <div class="section-head"><div><p class="eyebrow">Treasurer</p><h1 style="font-size:2rem;margin:0">Donations and fundraisers</h1></div>
-        <div class="row-actions"><button class="btn btn-ghost btn-sm" data-action="reset">Reset demo data</button><button class="btn btn-ghost btn-sm" data-action="admin-off">Close treasurer view</button></div></div>
+        <div class="row-actions">${resetArmed ? '<button class="btn btn-danger btn-sm" data-action="reset-yes">Yes, reset everything</button><button class="btn btn-ghost btn-sm" data-action="reset-no">Cancel</button>' : '<button class="btn btn-ghost btn-sm" data-action="reset">Reset demo data</button>'}<button class="btn btn-ghost btn-sm" data-action="admin-off">Close treasurer view</button></div></div>
       <div class="stats" style="margin-bottom:22px">
         <div class="stat"><b>${pend.length}</b><span>Donations to confirm</span></div>
         <div class="stat"><b>${pendingC.length}</b><span>Fundraisers in review</span></div>
@@ -279,24 +280,27 @@
       <div class="panel">${body}</div></div></section>`;
   }
 
-  const notFound = () => `<section class="block"><div class="wrap empty"><h1>We could not find that page</h1><p><a href="#/">Go home</a> or <a href="#/campaigns">browse fundraisers</a>.</p></div></section>`;
+  const notFound = () => `<section class="block"><div class="wrap empty"><h1>We could not find that page</h1><p><a href="#home">Go home</a> or <a href="#campaigns">browse fundraisers</a>.</p></div></section>`;
 
-  /* ---------- router ---------- */
+  /* ---------- router ----------
+     Hash names are plain words so a link like #campaign-summer-water survives sharing:
+     home, campaigns, campaign-<id>, pledge-<ref>, start, impact, how, treasurer. */
   let adminTab = "pledges";
+  let resetArmed = false;
   function route() {
-    const raw = location.hash.replace(/^#/, "") || "/";
-    const [path, qs] = raw.split("?"); const params = new URLSearchParams(qs || "");
-    const seg = path.split("/").filter(Boolean);
+    const raw = decodeURIComponent(location.hash.replace(/^#/, "")) || "home";
+    const dash = raw.indexOf("-");
+    const name = dash === -1 ? raw : raw.slice(0, dash), arg = dash === -1 ? "" : raw.slice(dash + 1);
     let html, nav = "", title = "RFWO Fundraisers";
-    switch (seg[0]) {
-      case undefined: html = viewHome(); break;
-      case "campaigns": html = viewCampaigns(params); nav = "campaigns"; title = "Fundraisers"; break;
-      case "campaign": { html = viewCampaign(decodeURIComponent(seg[1] || "")); const c = S.campaign(decodeURIComponent(seg[1] || "")); if (c) title = c.title; nav = "campaigns"; break; }
-      case "pledge": html = viewPledge(decodeURIComponent(seg[1] || "")); title = "Your donation"; break;
+    switch (name) {
+      case "home": html = viewHome(); break;
+      case "campaigns": html = viewCampaigns(); nav = "campaigns"; title = "Fundraisers"; break;
+      case "campaign": { html = viewCampaign(arg); const c = S.campaign(arg); if (c) title = c.title; nav = "campaigns"; break; }
+      case "pledge": html = viewPledge(arg); title = "Your donation"; break;
       case "start": html = viewStart(); title = "Start a fundraiser"; break;
       case "impact": html = viewImpact(); nav = "impact"; title = "Impact"; break;
       case "how": html = viewHow(); nav = "how"; title = "How it works"; break;
-      case "admin": html = viewAdmin(adminTab); nav = "admin"; title = "Treasurer"; break;
+      case "treasurer": html = viewAdmin(adminTab); nav = "admin"; title = "Treasurer"; break;
       default: html = notFound();
     }
     main.innerHTML = html;
@@ -326,7 +330,9 @@
     if (a === "decline") { S.setCampaign(t.dataset.id, { status: "declined" }); toast("Fundraiser declined"); return route(); }
     if (a === "complete") { S.setCampaign(t.dataset.id, { status: "completed" }); toast("Marked completed"); return route(); }
     if (a === "reopen") { S.setCampaign(t.dataset.id, { status: "active" }); toast("Reopened"); return route(); }
-    if (a === "reset") { if (confirm("Reset all demo data in this browser?")) { S.reset(); toast("Demo data reset"); route(); } return; }
+    if (a === "reset") { resetArmed = true; return route(); }
+    if (a === "reset-no") { resetArmed = false; return route(); }
+    if (a === "reset-yes") { resetArmed = false; S.reset(); toast("Demo data reset"); return route(); }
   });
 
   document.addEventListener("submit", (e) => {
@@ -335,14 +341,14 @@
     const kind = f.dataset.form, v = (n) => (f.elements[n] ? f.elements[n].value.trim() : ""), err = $("[data-err]", f);
     const fail = (m) => { if (err) err.textContent = m; };
 
-    if (kind === "filter") { const p = new URLSearchParams(); if (v("q")) p.set("q", v("q")); if (v("cat")) p.set("cat", v("cat")); location.hash = "#/campaigns" + (p.toString() ? "?" + p : ""); return; }
+    if (kind === "filter") { filter.q = v("q"); filter.cat = v("cat"); route(); return; }
 
     if (kind === "donate") {
       const amount = Math.round(Number(v("amount")));
       if (!amount || amount < 100) return fail("Please enter an amount of PKR 100 or more.");
       if (!v("name")) return fail("Please enter your name.");
       const p = S.addPledge({ campaignId: f.dataset.id, amount, name: v("name"), message: v("message"), anonymous: f.elements.anonymous.checked });
-      location.hash = "#/pledge/" + encodeURIComponent(p.ref); return;
+      location.hash = "#pledge-" + p.ref; return;
     }
 
     if (kind === "start") {
@@ -351,7 +357,7 @@
       if (!goal || goal < 1000) return fail("Goal must be at least PKR 1,000.");
       if (!end || end < Date.now()) return fail("Choose an end date in the future.");
       const c = S.addCampaign({ title: v("title"), category: v("category"), place: v("place"), goal, deadline: end + 86399000, story: v("story"), organizer: v("organizer"), contact: v("contact") });
-      toast("Submitted for RFWO review"); location.hash = "#/campaign/" + encodeURIComponent(c.id); return;
+      toast("Submitted for RFWO review"); location.hash = "#campaign-" + c.id; return;
     }
 
     if (kind === "update") {

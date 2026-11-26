@@ -4,6 +4,8 @@ window.RFWO_CONFIG = {
   orgName: "Raah-e-Falah Welfare Organization",
   shortName: "RFWO",
   currency: "PKR",
+  // Demo builds show a placeholder payment account and disable receipt links to RFWO's real WhatsApp and email.
+  demo: false,
   whatsappNumber: "923281339476",          // digits only, for wa.me links
   email: "raahefalahwelfareorg@gmail.com",
   payment: {
